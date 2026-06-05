@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ku">
+<head>
+<meta charset="UTF-8">
+<title>دکتۆر ئایتی مستەفا - POS PRO</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#eef2f7}
+
+/* LOGIN */
+.login{
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(135deg,#0d47a1,#42a5f5);
+}
+
+.box{
+  background:#fff;
+  padding:20px;
+  width:300px;
+  border-radius:10px;
+  text-align:center;
+}
+
+input,button,select{
+  width:100%;
+  padding:8px;
+  margin:5px 0;
+}
+
+button{
+  background:#1976d2;
+  color:#fff;
+  border:none;
+  border-radius:6px;
+}
+
+/* APP */
+.app{display:none;padding:10px}
+
+.card{
+  background:#fff;
+  padding:10px;
+  margin:8px 0;
+  border-radius:8px;
+}
+
+.header{
+  background:#1976d2;
+  color:#fff;
+  padding:15px;
+  text-align:center;
+}
+
+img{
+  width:60px;
+  height:60px;
+  object-fit:cover;
+  border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔐 LOGIN -->
+<div class="login" id="loginBox">
+<div class="box">
+<h3>🔐 لۆگین</h3>
+<input id="u" placeholder="user">
+<input id="p" type="password" placeholder="password">
+<button onclick="login()">چوون</button>
+</div>
+</div>
+
+<!-- 🏪 APP -->
+<div class="app" id="app">
+
+<div class="header">
+📱 دکتۆر ئایتی مستەفا POS PRO
+</div>
+
+<!-- 📊 DASHBOARD -->
+<div class="card">
+<h3>📊 داشبۆرد</h3>
+💰 فرۆشتن: <span id="sales">0</span>$<br>
+💵 قازانج: <span id="profit">0</span>$<br>
+📦 کاڵا: <span id="pc">0</span><br>
+👥 کڕیار: <span id="cc">0</span><br>
+💳 قەرز: <span id="debt">0</span>$
+</div>
+
+<!-- 🔍 SEARCH -->
+<div class="card">
+<input id="search" onkeyup="render()" placeholder="🔍 گەڕان...">
+</div>
+
+<!-- 📦 ADD PRODUCT -->
+<div class="card">
+<h3>📦 زیادکردنی کاڵا</h3>
+
+<input id="name" placeholder="ناو">
+<input id="price" placeholder="نرخ">
+<input id="stock" placeholder="ستۆک">
+<input id="img" placeholder="وێنە لینک">
+<select id="cat">
+<option>مۆبایل</option>
+<option>ئێکسسوارات</option>
+</select>
+
+<button onclick="addProduct()">زیادکردن</button>
+</div>
+
+<!-- 📦 PRODUCTS -->
+<div id="list"></div>
+
+<!-- 🛒 SELL -->
+<div class="card">
+<h3>🛒 فرۆشتن</h3>
+<input id="customer" placeholder="ناوی کڕیار">
+<div id="cart"></div>
+<button onclick="sell()">فرۆشتن</button>
+</div>
+
+</div>
+
+<script>
+
+/* USERS */
+let users=[
+ {u:"mustafa",p:"0770199",role:"admin"},
+ {u:"staff",p:"0771198",role:"staff"}
+];
+
+let currentUser=null;
+
+/* DATA (localStorage) */
+let products = JSON.parse(localStorage.getItem("products")||"[]");
+let cart=[];
+let customers = JSON.parse(localStorage.getItem("customers")||"{}");
+
+let sales=0;
+let profit=0;
+
+/* LOGIN */
+function login(){
+
+ let uval=u.value;
+ let pval=p.value;
+
+ let found=users.find(x=>x.u===uval && x.p===pval);
+
+ if(!found){
+  alert("هەڵەی لۆگین");
+  return;
+ }
+
+ currentUser=found;
+
+ loginBox.style.display="none";
+ app.style.display="block";
+
+ render();
+}
+
+/* ADD PRODUCT */
+function addProduct(){
+
+ products.push({
+  name:name.value,
+  price:+price.value,
+  stock:+stock.value,
+  img:img.value,
+  cat:cat.value,
+  cost:+price.value*0.6
+ });
+
+ save();
+ render();
+}
+
+/* SAVE */
+function save(){
+ localStorage.setItem("products",JSON.stringify(products));
+ localStorage.setItem("customers",JSON.stringify(customers));
+}
+
+/* DELETE */
+function del(i){
+ if(currentUser.role!=="admin"){
+  alert("تەنها ئەدمین");
+  return;
+ }
+ products.splice(i,1);
+ save();
+ render();
+}
+
+/* ADD CART */
+function addCart(i){
+
+ let p=products[i];
+
+ let f=cart.find(x=>x.name===p.name);
+
+ if(f) f.qty++;
+ else cart.push({...p,qty:1});
+
+ renderCart();
+}
+
+/* SELL */
+function sell(){
+
+ let cname=customer.value;
+
+ let total=0;
+ let costT=0;
+
+ cart.forEach(i=>{
+  let p=products.find(x=>x.name===i.name);
+
+  if(p.stock<i.qty){
+   alert("ستۆک کەمە");
+   return;
+  }
+
+  p.stock-=i.qty;
+
+  total+=i.price*i.qty;
+  costT+=i.cost*i.qty;
+ });
+
+ sales+=total;
+ profit+=(total-costT);
+
+ if(!customers[cname]){
+  customers[cname]={debt:0};
+ }
+
+ customers[cname].debt+=total;
+
+ cart=[];
+
+ save();
+ render();
+}
+
+/* RENDER */
+function render(){
+
+ let key=search.value?.toLowerCase()||"";
+
+ list.innerHTML="";
+
+ products
+ .filter(p=>p.name.toLowerCase().includes(key))
+ .forEach((p,i)=>{
+
+  list.innerHTML+=`
+   <div class="card">
+    <img src="${p.img||''}">
+    📦 ${p.name} (${p.cat})<br>
+    💵 ${p.price}$ | 📦 ${p.stock}<br>
+
+    <button onclick="addCart(${i})">+</button>
+    ${currentUser?.role==="admin" ? `<button onclick="del(${i})">🗑</button>` : ""}
+   </div>
+  `;
+ });
+
+ updateDashboard();
+}
+
+/* CART */
+function renderCart(){
+
+ cart.innerHTML="";
+
+ cart.forEach(i=>{
+  cart.innerHTML+=`
+   <div class="card">
+    ${i.name} x${i.qty}
+   </div>
+  `;
+ });
+}
+
+/* DASHBOARD */
+function updateDashboard(){
+
+ let debt=0;
+
+ for(let k in customers){
+  debt+=customers[k].debt;
+ }
+
+ document.getElementById("sales").innerText=sales;
+ document.getElementById("profit").innerText=profit;
+ document.getElementById("pc").innerText=products.length;
+ document.getElementById("cc").innerText=Object.keys(customers).length;
+ document.getElementById("debt").innerText=debt;
+}
+
+</script>
+
+</body>
+</html>
